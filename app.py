@@ -1196,7 +1196,9 @@ def add_weight_log():
 @login_required
 def weight_tracker_data():
     """API endpoint for weight tracker chart data"""
-    weight_logs = WeightLog.query.filter_by(user_id=current_user.id).order_by(WeightLog.logged_at).all()
+    weight_logs = WeightLog.query.filter_by(user_id=current_user.id).filter(
+        WeightLog.logged_at.isnot(None)
+    ).order_by(WeightLog.logged_at).all()
     
     data = {
         'dates': [log.logged_at.strftime('%Y-%m-%d') for log in weight_logs],
@@ -2663,7 +2665,7 @@ def export_weight_logs():
     # Write data rows
     for log in weight_logs:
         writer.writerow([
-            log.logged_at.strftime('%Y-%m-%d %H:%M:%S'),
+            log.logged_at.strftime('%Y-%m-%d %H:%M:%S') if log.logged_at else '',
             log.weight,
             log.body_fat_percentage if log.body_fat_percentage else '',
             log.visceral_fat if log.visceral_fat else '',
