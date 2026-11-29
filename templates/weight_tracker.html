@@ -71,7 +71,7 @@
                 <tbody>
                     {% for log in weight_logs %}
                     <tr>
-                        <td>{{ log.logged_at.strftime('%Y-%m-%d') }}</td>
+                        <td>{{ log.logged_at.strftime('%Y-%m-%d') if log.logged_at else '-' }}</td>
                         <td>{{ log.weight }} kg</td>
                         <td>{{ log.body_fat_percentage if log.body_fat_percentage else '-' }}</td>
                         <td>{{ log.visceral_fat if log.visceral_fat else '-' }}</td>
