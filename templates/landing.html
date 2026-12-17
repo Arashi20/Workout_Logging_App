@@ -9,6 +9,15 @@
         <p class="tagline">Track your workouts, monitor progress, and achieve your goals</p>
     </div>
 
+    <a href="{{ url_for('wrapped') }}" class="wrapped-banner">
+        <span class="wrapped-banner-emoji">🎁</span>
+        <span class="wrapped-banner-text">
+            <strong>Your {{ stats.wrapped_year }} Wrapped</strong>
+            <span>Tap to see your year in the gym</span>
+        </span>
+        <span class="wrapped-banner-arrow">→</span>
+    </a>
+
     <div class="card-grid">
         <a href="{{ url_for('workout') }}" class="feature-card card-workout">
             <div class="card-icon">🏋️</div>

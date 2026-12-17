@@ -12,6 +12,7 @@ This is a lightweight, mobile-optimized web application built with Flask that he
 - **Personal Records (PRs)**: View all your personal records for each exercise
 - **Weight Tracker**: Monitor body weight, body fat percentage, and visceral fat with visual graphs
 - **Journal**: Free-text journal entries with an optional 1-10 mood rating, searchable and exportable (append-only - entries are written once, then read or deleted)
+- **Wrapped**: A Spotify-Wrapped-style year in review (top exercise, PR glow-ups, top month, peak training hour, training personality) as tap-through story slides, opened from the home page
 - **Secure Login**: Password-protected access to your personal data
 - **Mobile-Optimized**: Responsive design that works great on mobile and desktop
 

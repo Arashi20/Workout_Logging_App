@@ -2765,3 +2765,33 @@ tr:hover {
         align-self: flex-start;
     }
 }
+
+/* Wrapped banner on the home page */
+.wrapped-banner {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+    padding: 1.1rem 1.4rem;
+    border-radius: var(--border-radius);
+    background: linear-gradient(120deg, #ff3d7f 0%, #7b2ff7 55%, #1ed760 100%);
+    background-size: 200% 200%;
+    animation: wrapped-banner-shift 8s ease infinite;
+    color: #fff;
+    text-decoration: none;
+    box-shadow: var(--shadow);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.wrapped-banner:hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); }
+.wrapped-banner-emoji { font-size: 2rem; }
+.wrapped-banner-text { display: flex; flex-direction: column; flex: 1; line-height: 1.3; }
+.wrapped-banner-text strong { font-size: 1.15rem; }
+.wrapped-banner-text span { opacity: 0.9; font-size: 0.9rem; }
+.wrapped-banner-arrow { font-size: 1.5rem; font-weight: 700; }
+@keyframes wrapped-banner-shift {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .wrapped-banner { animation: none; }
+}
