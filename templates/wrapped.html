@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0b0b0f">
+    <title>Your {{ year }} Wrapped - AMStrength</title>
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='AMS_favicon.png') }}">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { height: 100%; background: #0b0b0f; overflow: hidden; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            color: #fff;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .stories {
+            position: relative;
+            height: 100%;
+            max-width: 480px;
+            margin: 0 auto;
+            overflow: hidden;
+            touch-action: pan-y;
+        }
+        @media (min-width: 520px) {
+            .stories { height: calc(100% - 40px); margin-top: 20px; border-radius: 18px; }
+        }
+
+        /* Progress bars + close button */
+        .top-bar {
+            position: absolute; top: 0; left: 0; right: 0; z-index: 20;
+            padding: max(12px, env(safe-area-inset-top)) 12px 0;
+        }
+        .progress { display: flex; gap: 4px; }
+        .progress-seg { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.3); overflow: hidden; }
+        .progress-fill { height: 100%; width: 0; background: #fff; }
+        .top-row { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+        .brand { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; opacity: 0.85; }
+        .close-btn {
+            color: #fff; text-decoration: none; font-size: 1.6rem; line-height: 1;
+            padding: 4px 8px; opacity: 0.85;
+        }
+
+        /* Tap zones */
+        .tap-zone { position: absolute; top: 70px; bottom: 0; z-index: 10; }
+        .tap-prev { left: 0; width: 33%; }
+        .tap-next { right: 0; width: 67%; }
+
+        /* Slides */
+        .slide {
+            position: absolute; inset: 0;
+            display: flex; flex-direction: column; justify-content: center;
+            padding: 90px 28px 60px;
+            opacity: 0; visibility: hidden;
+            transition: opacity 0.35s ease, visibility 0.35s;
+        }
+        .slide.active { opacity: 1; visibility: visible; }
+
+        .bg-intro   { background: radial-gradient(circle at 20% 20%, #ff3d7f 0%, transparent 50%), radial-gradient(circle at 80% 80%, #7b2ff7 0%, transparent 55%), #111; }
+        .bg-numbers { background: linear-gradient(160deg, #1ed760 0%, #0c6b34 100%); }
+        .bg-top     { background: linear-gradient(160deg, #ff6b35 0%, #c2185b 100%); }
+        .bg-away    { background: linear-gradient(160deg, #3a4a8c 0%, #141833 100%); }
+        .bg-glow    { background: linear-gradient(160deg, #ffd54f 0%, #ff8f00 100%); color: #1a1a1a; }
+        .bg-month   { background: linear-gradient(160deg, #00b4d8 0%, #023e8a 100%); }
+        .bg-time    { background: linear-gradient(160deg, #f72585 0%, #3a0ca3 100%); }
+        .bg-persona { background: radial-gradient(circle at 50% 30%, #9d4edd 0%, #240046 70%); }
+        .bg-outro   { background: linear-gradient(160deg, #111 0%, #2b2b2b 100%); }
+
+        .eyebrow { font-size: 0.85rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.8; margin-bottom: 14px; }
+        .headline { font-size: 2.3rem; font-weight: 800; line-height: 1.1; margin-bottom: 18px; }
+        .huge { font-size: 4.2rem; font-weight: 900; line-height: 1; letter-spacing: -0.02em; }
+        .sub { font-size: 1.1rem; opacity: 0.9; line-height: 1.45; }
+        .muted { opacity: 0.7; }
+
+        /* Entrance animation for elements inside the active slide */
+        .slide .pop { opacity: 0; transform: translateY(24px); }
+        .slide.active .pop { animation: pop-in 0.6s cubic-bezier(.2,.9,.3,1.2) forwards; }
+        .slide.active .pop.d1 { animation-delay: 0.15s; }
+        .slide.active .pop.d2 { animation-delay: 0.45s; }
+        .slide.active .pop.d3 { animation-delay: 0.8s; }
+        .slide.active .pop.d4 { animation-delay: 1.15s; }
+        .slide.active .pop.d5 { animation-delay: 1.5s; }
+        @keyframes pop-in { to { opacity: 1; transform: none; } }
+
+        /* Intro */
+        .intro-year { font-size: 6.5rem; font-weight: 900; line-height: 0.9; letter-spacing: -0.04em;
+            background: linear-gradient(90deg, #ff3d7f, #ffd54f, #1ed760); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+        /* Stat grid */
+        .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 8px; }
+        .stat-box { background: rgba(0,0,0,0.18); border-radius: 14px; padding: 14px 16px; }
+        .stat-box .num { font-size: 1.9rem; font-weight: 800; line-height: 1.1; }
+        .stat-box .lbl { font-size: 0.85rem; opacity: 0.85; }
+        .comparison { margin-top: 22px; font-size: 1.15rem; font-weight: 600; line-height: 1.4; }
+        .comparison .emoji { font-size: 2.2rem; display: block; margin-bottom: 6px; }
+
+        /* Ranked list */
+        .rank-list { list-style: none; margin-top: 26px; }
+        .rank-list li { display: flex; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.2); font-size: 1.05rem; }
+        .rank-list .rank { font-weight: 800; width: 1.4em; opacity: 0.7; }
+        .rank-list .name { flex: 1; }
+        .rank-list .val { font-weight: 700; opacity: 0.85; }
+
+        /* Glow-up */
+        .glow-card { background: rgba(255,255,255,0.35); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; }
+        .glow-card .name { font-weight: 800; font-size: 1.1rem; }
+        .glow-row { display: flex; align-items: center; gap: 10px; margin-top: 4px; font-size: 1.05rem; }
+        .glow-row .from { opacity: 0.65; text-decoration: line-through; }
+        .glow-row .to { font-weight: 900; font-size: 1.35rem; }
+        .glow-row .pct { margin-left: auto; background: #1a1a1a; color: #ffd54f; font-weight: 800; padding: 3px 10px; border-radius: 99px; font-size: 0.9rem; }
+
+        /* Month bars */
+        .bars { display: flex; align-items: flex-end; gap: 6px; height: 170px; margin-top: 28px; }
+        .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+        .bar { width: 100%; border-radius: 6px 6px 2px 2px; background: rgba(255,255,255,0.35); height: 0; transition: height 0.9s cubic-bezier(.2,.9,.3,1); }
+        .bar.top { background: #ffd54f; }
+        .bar-label { font-size: 0.75rem; margin-top: 6px; opacity: 0.8; }
+        .bar-count { font-size: 0.7rem; font-weight: 700; margin-bottom: 4px; opacity: 0; transition: opacity 0.4s 0.8s; }
+        .slide.active .bar-count { opacity: 0.9; }
+
+        /* Personality */
+        .persona-emoji { font-size: 5rem; line-height: 1; margin-bottom: 10px; }
+        .persona-title { font-size: 2.6rem; font-weight: 900; line-height: 1.05; margin-bottom: 22px;
+            background: linear-gradient(90deg, #fff, #e0aaff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .traits { list-style: none; }
+        .traits li { padding: 10px 14px; margin-bottom: 8px; border-radius: 12px; background: rgba(255,255,255,0.1); font-size: 1rem; line-height: 1.35; }
+
+        /* Outro summary card */
+        .summary-card {
+            border-radius: 20px; padding: 22px;
+            background: linear-gradient(150deg, #ff3d7f 0%, #7b2ff7 55%, #1ed760 130%);
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+        }
+        .summary-card .title { font-size: 0.85rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.9; }
+        .summary-card .persona { font-size: 1.6rem; font-weight: 900; line-height: 1.1; margin: 8px 0 16px; }
+        .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+        .summary-grid .k { font-size: 0.75rem; opacity: 0.85; text-transform: uppercase; letter-spacing: 0.06em; }
+        .summary-grid .v { font-size: 1.05rem; font-weight: 800; line-height: 1.2; word-break: break-word; }
+        .outro-actions { display: flex; gap: 10px; margin-top: 22px; position: relative; z-index: 15; }
+        .outro-btn {
+            flex: 1; text-align: center; padding: 12px; border-radius: 99px; font-weight: 700;
+            text-decoration: none; color: #111; background: #fff; border: none; font-size: 1rem; cursor: pointer;
+        }
+        .outro-btn.ghost { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,0.5); }
+
+        .hint { position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: 0.8rem; opacity: 0.6; }
+
+        /* Empty state */
+        .empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 30px; gap: 16px; }
+
+        @media (prefers-reduced-motion: reduce) {
+            .slide.active .pop { animation: none; opacity: 1; transform: none; }
+            .bar { transition: none; }
+        }
+    </style>
+</head>
+<body>
+{% if not data %}
+    <div class="empty">
+        <div style="font-size:4rem">🏋️</div>
+        <h1>No workouts in {{ year }} yet</h1>
+        <p class="sub">Log some sessions and your Wrapped will build itself.</p>
+        <a href="{{ url_for('index') }}" class="outro-btn" style="flex:none;padding:12px 28px">Back to home</a>
+    </div>
+{% else %}
+{% set bn = data.big_numbers %}
+{% set mt = data.most_trained %}
+{% set pt = data.peak_time %}
+{% set pe = data.personality %}
+<div class="stories" id="stories">
+    <div class="top-bar">
+        <div class="progress" id="progress"></div>
+        <div class="top-row">
+            <span class="brand">AMSTRENGTH WRAPPED</span>
+            <a href="{{ url_for('index') }}" class="close-btn" aria-label="Close">×</a>
+        </div>
+    </div>
+
+    <!-- 1. Intro -->
+    <section class="slide bg-intro" data-duration="4500">
+        <h1 class="headline pop d1">Your</h1>
+        <div class="intro-year pop d3">{{ year }}</div>
+        <h1 class="headline pop d4" style="margin-top:14px">in the gym</h1>
+        <p class="hint">Tap to continue →</p>
+    </section>
+
+    <!-- 2. Big numbers -->
+    <section class="slide bg-numbers">
+        <p class="eyebrow pop d1">The big numbers</p>
+        <h2 class="headline pop d1">You showed up <span class="countup" data-to="{{ bn.sessions }}">{{ bn.sessions }}</span> times.</h2>
+        <div class="stat-grid pop d2">
+            <div class="stat-box"><div class="num countup" data-to="{{ bn.hours }}">{{ bn.hours }}</div><div class="lbl">hours trained</div></div>
+            <div class="stat-box"><div class="num countup" data-to="{{ bn.sets }}">{{ bn.sets }}</div><div class="lbl">working sets</div></div>
+            <div class="stat-box"><div class="num countup" data-to="{{ bn.reps }}">{{ bn.reps }}</div><div class="lbl">reps</div></div>
+            <div class="stat-box"><div class="num"><span class="countup" data-to="{{ bn.volume_kg }}">{{ bn.volume_kg }}</span></div><div class="lbl">kg total volume</div></div>
+        </div>
+        {% if bn.comparison %}
+        <p class="comparison pop d4">
+            <span class="emoji">{{ bn.comparison.emoji }}</span>
+            That's like lifting {{ bn.comparison.count }} {{ bn.comparison.name }}.
+        </p>
+        {% endif %}
+        {% if bn.cardio_minutes %}
+        <p class="sub pop d5" style="margin-top:10px">Plus {{ "{:,}".format(bn.cardio_minutes) }} minutes of cardio. 🫀</p>
+        {% endif %}
+    </section>
+
+    <!-- 3. Most trained -->
+    <section class="slide bg-top">
+        <p class="eyebrow pop d1">Your number one</p>
+        <h2 class="headline pop d1">You couldn't stay away from</h2>
+        <div class="huge pop d2" style="font-size:2.9rem">{{ mt.name }}</div>
+        <p class="sub pop d3" style="margin-top:14px">
+            {{ mt.sets }} working sets across {{ mt.sessions }} sessions.
+            That's {{ "{:,}".format(mt.reps) }} reps.
+        </p>
+        {% if mt.runners_up %}
+        <ul class="rank-list pop d4">
+            {% for r in mt.runners_up %}
+            <li><span class="rank">{{ loop.index + 1 }}</span><span class="name">{{ r.name }}</span><span class="val">{{ r.sets }} sets</span></li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+    </section>
+
+    <!-- 4. The one that got away -->
+    <section class="slide bg-away">
+        {% if data.got_away %}
+        {% set ga = data.got_away %}
+        <p class="eyebrow pop d1">The one that got away</p>
+        <div style="font-size:3.5rem" class="pop d1">💔</div>
+        <h2 class="headline pop d2" style="margin-top:10px">You and {{ ga.name }} were close.</h2>
+        <p class="sub pop d3">{{ ga.sessions }} sessions together. Then, after {{ ga.last_date.strftime('%B') }} {{ ga.last_date.day }}, nothing.</p>
+        <p class="sub pop d4 muted" style="margin-top:18px">It's been {{ ga.days_since }} days. Maybe give them a call in {{ year + 1 }}?</p>
+        {% else %}
+        <p class="eyebrow pop d1">Loyalty check</p>
+        <div style="font-size:3.5rem" class="pop d1">🤝</div>
+        <h2 class="headline pop d2" style="margin-top:10px">You didn't ghost a single exercise.</h2>
+        <p class="sub pop d3">Every lift you made a habit of, you kept doing. Respect.</p>
+        {% endif %}
+    </section>
+
+    <!-- 5. PR glow-up -->
+    {% if data.glow_ups %}
+    <section class="slide bg-glow">
+        <p class="eyebrow pop d1">PR glow-up</p>
+        <h2 class="headline pop d1">Remember where you started?</h2>
+        {% for g in data.glow_ups %}
+        <div class="glow-card pop d{{ loop.index + 1 }}">
+            <div class="name">{{ g.name }}</div>
+            <div class="glow-row">
+                <span class="from">{{ g.first|round(1)|replace('.0', '') }} kg</span>
+                <span>→</span>
+                <span class="to">{{ g.best|round(1)|replace('.0', '') }} kg</span>
+                <span class="pct">+{{ g.gain_pct }}%</span>
+            </div>
+        </div>
+        {% endfor %}
+    </section>
+    {% endif %}
+
+    <!-- 6. Top month -->
+    <section class="slide bg-month">
+        <p class="eyebrow pop d1">Your top month</p>
+        <h2 class="headline pop d1">{{ data.top_month.name }} was your month.</h2>
+        <p class="sub pop d2">{{ data.top_month.sessions }} sessions. You were locked in.</p>
+        <div class="bars pop d2">
+            {% for b in data.top_month.bars %}
+            <div class="bar-col">
+                <span class="bar-count">{{ b.count if b.count else '' }}</span>
+                <div class="bar{{ ' top' if b.top }}" data-h="{{ b.pct }}"></div>
+                <span class="bar-label">{{ b.label }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <!-- 7. Peak time -->
+    <section class="slide bg-time">
+        <p class="eyebrow pop d1">Your hour</p>
+        <div class="pop d1" style="font-size:3.5rem">{{ pt.emoji }}</div>
+        <div class="huge pop d2">{{ pt.hour }}</div>
+        <h2 class="headline pop d3" style="margin-top:14px">Certified {{ pt.description }}.</h2>
+        <p class="sub pop d4">{{ pt.hour_share }}% of your sessions started in that hour.</p>
+        <p class="sub pop d5" style="margin-top:10px">Favourite day: <strong>{{ pt.weekday }}</strong> ({{ pt.weekday_sessions }} sessions).</p>
+    </section>
+
+    <!-- 8. Personality -->
+    <section class="slide bg-persona" data-duration="8000">
+        <p class="eyebrow pop d1">Your training personality</p>
+        <div class="persona-emoji pop d2">{{ pe.emoji }}</div>
+        <div class="persona-title pop d2">{{ pe.title }}</div>
+        <ul class="traits">
+            {% for t in pe.traits %}
+            <li class="pop d{{ [loop.index + 2, 5]|min }}">{{ t }}</li>
+            {% endfor %}
+        </ul>
+    </section>
+
+    <!-- 9. Outro -->
+    <section class="slide bg-outro" data-duration="0">
+        <div class="summary-card pop d1">
+            <div class="title">My {{ year }} in the gym</div>
+            <div class="persona">{{ pe.emoji }} {{ pe.title }}</div>
+            <div class="summary-grid">
+                <div><div class="k">Sessions</div><div class="v">{{ bn.sessions }}</div></div>
+                <div><div class="k">Hours</div><div class="v">{{ bn.hours }}</div></div>
+                <div><div class="k">Volume</div><div class="v">{{ "{:,}".format(bn.volume_kg) }} kg</div></div>
+                <div><div class="k">Top month</div><div class="v">{{ data.top_month.name }}</div></div>
+                <div><div class="k">Top exercise</div><div class="v">{{ mt.name }}</div></div>
+                <div><div class="k">Biggest glow-up</div><div class="v">{% if data.glow_ups %}{{ data.glow_ups[0].name }} +{{ data.glow_ups[0].gain_pct }}%{% else %}-{% endif %}</div></div>
+            </div>
+        </div>
+        <p class="sub pop d2 muted" style="text-align:center;margin-top:16px">Screenshot it. You earned it. 📸</p>
+        <div class="outro-actions pop d3">
+            <button type="button" class="outro-btn ghost" id="replay">↺ Replay</button>
+            <a href="{{ url_for('index') }}" class="outro-btn">Done</a>
+        </div>
+    </section>
+
+    <div class="tap-zone tap-prev" id="tap-prev"></div>
+    <div class="tap-zone tap-next" id="tap-next"></div>
+</div>
+
+<script>
+(function () {
+    const DEFAULT_DURATION = 6500;
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const progress = document.getElementById('progress');
+    const fills = slides.map(() => {
+        const seg = document.createElement('div');
+        seg.className = 'progress-seg';
+        const fill = document.createElement('div');
+        fill.className = 'progress-fill';
+        seg.appendChild(fill);
+        progress.appendChild(seg);
+        return fill;
+    });
+
+    let current = 0;
+    let elapsed = 0;
+    let lastTick = null;
+    let paused = false;
+    let rafId = null;
+
+    function duration(i) {
+        const d = slides[i].dataset.duration;
+        return d === undefined ? DEFAULT_DURATION : Number(d);
+    }
+
+    function countUp(slide) {
+        slide.querySelectorAll('.countup').forEach(el => {
+            const target = Number(el.dataset.to) || 0;
+            const start = performance.now();
+            const ms = 1200;
+            function step(now) {
+                const t = Math.min((now - start) / ms, 1);
+                const eased = 1 - Math.pow(1 - t, 3);
+                el.textContent = Math.round(target * eased).toLocaleString('en-US');
+                if (t < 1) requestAnimationFrame(step);
+            }
+            requestAnimationFrame(step);
+        });
+    }
+
+    function show(i) {
+        if (i < 0) i = 0;
+        if (i >= slides.length) i = slides.length - 1;
+        slides.forEach((s, idx) => {
+            s.classList.toggle('active', idx === i);
+            s.querySelectorAll('.bar').forEach(b => { b.style.height = '0'; });
+        });
+        fills.forEach((f, idx) => { f.style.width = idx < i ? '100%' : '0'; });
+        current = i;
+        elapsed = 0;
+        lastTick = null;
+        const slide = slides[i];
+        countUp(slide);
+        // Let the bar heights animate from 0 on every visit.
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+            slide.querySelectorAll('.bar').forEach(b => { b.style.height = b.dataset.h + '%'; });
+        }));
+    }
+
+    function tick(now) {
+        const d = duration(current);
+        if (!paused && d > 0) {
+            if (lastTick !== null) elapsed += now - lastTick;
+            fills[current].style.width = Math.min(elapsed / d * 100, 100) + '%';
+            if (elapsed >= d && current < slides.length - 1) show(current + 1);
+        } else if (d === 0) {
+            fills[current].style.width = '100%';
+        }
+        lastTick = now;
+        rafId = requestAnimationFrame(tick);
+    }
+
+    function next() { if (current < slides.length - 1) show(current + 1); }
+    function prev() { show(current - 1); }
+
+    // Tap left/right, hold to pause, swipe horizontally.
+    const stories = document.getElementById('stories');
+    let pressStart = 0, startX = 0, startY = 0, pressedZone = null;
+
+    function onDown(e, zone) {
+        pressStart = performance.now();
+        const p = e.touches ? e.touches[0] : e;
+        startX = p.clientX; startY = p.clientY;
+        pressedZone = zone;
+        paused = true;
+    }
+    function onUp(e) {
+        if (!pressedZone) return;
+        const p = e.changedTouches ? e.changedTouches[0] : e;
+        const dx = p.clientX - startX;
+        const dy = p.clientY - startY;
+        const held = performance.now() - pressStart;
+        paused = false;
+        lastTick = null;
+        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+            dx < 0 ? next() : prev();
+        } else if (held < 300 && Math.abs(dx) < 10 && Math.abs(dy) < 10) {
+            pressedZone === 'prev' ? prev() : next();
+        }
+        pressedZone = null;
+    }
+
+    [['tap-prev', 'prev'], ['tap-next', 'next']].forEach(([id, zone]) => {
+        const el = document.getElementById(id);
+        el.addEventListener('touchstart', e => onDown(e, zone), { passive: true });
+        el.addEventListener('mousedown', e => onDown(e, zone));
+    });
+    stories.addEventListener('touchend', onUp);
+    window.addEventListener('mouseup', onUp);
+
+    document.addEventListener('keydown', e => {
+        if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); next(); }
+        else if (e.key === 'ArrowLeft') prev();
+        else if (e.key === 'Escape') window.location.href = "{{ url_for('index') }}";
+    });
+    document.addEventListener('visibilitychange', () => { paused = document.hidden; lastTick = null; });
+
+    // On the last slide the tap zones would block the buttons, so hide them there.
+    const tapZones = document.querySelectorAll('.tap-zone');
+    const observer = new MutationObserver(() => {
+        const onLast = current === slides.length - 1;
+        tapZones.forEach(z => { z.style.pointerEvents = onLast ? 'none' : 'auto'; });
+    });
+    slides.forEach(s => observer.observe(s, { attributes: true, attributeFilter: ['class'] }));
+
+    document.getElementById('replay').addEventListener('click', () => show(0));
+
+    show(0);
+    rafId = requestAnimationFrame(tick);
+})();
+</script>
+{% endif %}
+</body>
+</html>

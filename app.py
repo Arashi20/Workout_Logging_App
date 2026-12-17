@@ -18,6 +18,7 @@ from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 import click
 import pytz
 from security import LoginThrottle, check_same_origin, set_security_headers
+from wrapped import build_wrapped, default_wrapped_year
 
 load_dotenv()
 
@@ -304,6 +305,7 @@ def index():
         else:
             stats['avg_weight_last_workout'] = 0
         
+        stats['wrapped_year'] = default_wrapped_year(now_amsterdam())
         return render_template('landing.html', stats=stats)
     return redirect(url_for('login'))
 
@@ -1420,6 +1422,20 @@ def plateaus():
     }
 
     return render_template('plateaus.html', exercise_analyses=exercise_analyses, counts=counts)
+
+
+@app.route('/wrapped')
+@app.route('/wrapped/<int:year>')
+@login_required
+def wrapped(year=None):
+    """Spotify-Wrapped-style year in review, shown as swipeable story slides."""
+    today = now_amsterdam()
+    if year is None:
+        year = default_wrapped_year(today)
+    if year < 2000 or year > today.year:
+        return redirect(url_for('wrapped'))
+    data = build_wrapped(current_user.id, year, today)
+    return render_template('wrapped.html', year=year, data=data)
 
 
 @app.route('/exercise/<int:exercise_id>')
