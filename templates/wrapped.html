@@ -139,11 +139,16 @@
         .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
         .summary-grid .k { font-size: 0.75rem; opacity: 0.85; text-transform: uppercase; letter-spacing: 0.06em; }
         .summary-grid .v { font-size: 1.05rem; font-weight: 800; line-height: 1.2; word-break: break-word; }
-        .outro-actions { display: flex; gap: 10px; margin-top: 22px; position: relative; z-index: 15; }
+        .outro-actions { display: flex; gap: 10px; margin-top: 12px; position: relative; z-index: 15; }
         .outro-btn {
             flex: 1; text-align: center; padding: 12px; border-radius: 99px; font-weight: 700;
             text-decoration: none; color: #111; background: #fff; border: none; font-size: 1rem; cursor: pointer;
         }
+        .share-btn {
+            display: block; flex: none; width: 100%; margin-top: 22px; position: relative; z-index: 15;
+            background: #1ed760; color: #0b0b0f; font-size: 1.1rem; padding: 15px;
+        }
+        .share-btn:disabled { opacity: 0.6; }
         .outro-btn.ghost { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,0.5); }
 
         .hint { position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: 0.8rem; opacity: 0.6; }
@@ -314,10 +319,10 @@
                 <div><div class="k">Biggest glow-up</div><div class="v">{% if data.glow_ups %}{{ data.glow_ups[0].name }} +{{ data.glow_ups[0].gain_pct }}%{% else %}-{% endif %}</div></div>
             </div>
         </div>
-        <p class="sub pop d2 muted" style="text-align:center;margin-top:16px">Screenshot it. You earned it. 📸</p>
+        <button type="button" class="outro-btn share-btn pop d2" id="share">📤 Share to your story</button>
         <div class="outro-actions pop d3">
             <button type="button" class="outro-btn ghost" id="replay">↺ Replay</button>
-            <a href="{{ url_for('index') }}" class="outro-btn">Done</a>
+            <a href="{{ url_for('index') }}" class="outro-btn ghost">Done</a>
         </div>
     </section>
 
@@ -455,6 +460,196 @@
 
     show(0);
     rafId = requestAnimationFrame(tick);
+})();
+</script>
+{% set share_data = {
+    'year': year,
+    'emoji': pe.emoji,
+    'persona': pe.title,
+    'stats': [
+        ['Sessions', bn.sessions|string],
+        ['Hours', bn.hours|string],
+        ['Volume', "{:,}".format(bn.volume_kg) ~ ' kg'],
+        ['Top month', data.top_month.name],
+        ['Top exercise', mt.name],
+        ['Biggest glow-up', (data.glow_ups[0].name ~ ' +' ~ data.glow_ups[0].gain_pct ~ '%') if data.glow_ups else '-'],
+    ],
+} %}
+<script>
+// Renders the summary card as a 1080x1920 story image and opens the share sheet.
+(function () {
+    const DATA = {{ share_data|tojson }};
+    const W = 1080, H = 1920;
+    const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
+
+    function wrapLines(ctx, text, maxWidth) {
+        const words = String(text).split(' ');
+        const lines = [];
+        let line = '';
+        for (const w of words) {
+            const test = line ? line + ' ' + w : w;
+            if (ctx.measureText(test).width > maxWidth && line) { lines.push(line); line = w; }
+            else line = test;
+        }
+        if (line) lines.push(line);
+        return lines;
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+    }
+
+    function glow(ctx, x, y, r, color) {
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, color);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+    }
+
+    function render() {
+        const c = document.createElement('canvas');
+        c.width = W; c.height = H;
+        const ctx = c.getContext('2d');
+        ctx.textBaseline = 'top';
+
+        // Background
+        ctx.fillStyle = '#0b0b0f';
+        ctx.fillRect(0, 0, W, H);
+        glow(ctx, 180, 260, 760, 'rgba(255,61,127,0.55)');
+        glow(ctx, 940, 1650, 900, 'rgba(123,47,247,0.6)');
+        glow(ctx, 1000, 700, 500, 'rgba(30,215,96,0.25)');
+
+        const PAD = 96;
+        let y = 150;
+
+        ctx.fillStyle = 'rgba(255,255,255,0.8)';
+        ctx.font = `800 34px ${FONT}`;
+        ctx.letterSpacing = '6px';
+        ctx.fillText('AMSTRENGTH WRAPPED', PAD, y);
+        ctx.letterSpacing = '0px';
+        y += 110;
+
+        ctx.fillStyle = '#fff';
+        ctx.font = `800 96px ${FONT}`;
+        ctx.fillText('My', PAD, y);
+        y += 100;
+
+        const yearGrad = ctx.createLinearGradient(PAD, 0, PAD + 640, 0);
+        yearGrad.addColorStop(0, '#ff3d7f');
+        yearGrad.addColorStop(0.5, '#ffd54f');
+        yearGrad.addColorStop(1, '#1ed760');
+        ctx.fillStyle = yearGrad;
+        ctx.font = `900 250px ${FONT}`;
+        ctx.fillText(String(DATA.year), PAD - 8, y);
+        y += 255;
+
+        ctx.fillStyle = '#fff';
+        ctx.font = `800 96px ${FONT}`;
+        ctx.fillText('in the gym', PAD, y);
+        y += 170;
+
+        // Card
+        const cardX = PAD - 16, cardW = W - 2 * (PAD - 16);
+        const cardY = y;
+        const inner = cardW - 2 * 56;
+
+        ctx.font = `900 72px ${FONT}`;
+        const personaLines = wrapLines(ctx, DATA.persona, inner - 110);
+        const rows = Math.ceil(DATA.stats.length / 2);
+        const cardH = 56 + 46 + 30 + Math.max(personaLines.length * 82, 96) + 50 + rows * 150 + 30;
+
+        const cardGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + cardH);
+        cardGrad.addColorStop(0, '#ff3d7f');
+        cardGrad.addColorStop(0.55, '#7b2ff7');
+        cardGrad.addColorStop(1, '#2bb673');
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.5)';
+        ctx.shadowBlur = 60;
+        ctx.shadowOffsetY = 20;
+        roundRect(ctx, cardX, cardY, cardW, cardH, 44);
+        ctx.fillStyle = cardGrad;
+        ctx.fill();
+        ctx.restore();
+
+        let cy = cardY + 56;
+        const cx = cardX + 56;
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.font = `800 30px ${FONT}`;
+        ctx.letterSpacing = '5px';
+        ctx.fillText('TRAINING PERSONALITY', cx, cy);
+        ctx.letterSpacing = '0px';
+        cy += 46 + 30;
+
+        ctx.font = `400 88px ${FONT}`;
+        ctx.fillText(DATA.emoji, cx, cy);
+        ctx.fillStyle = '#fff';
+        ctx.font = `900 72px ${FONT}`;
+        personaLines.forEach((line, i) => ctx.fillText(line, cx + 110, cy + i * 82));
+        cy += Math.max(personaLines.length * 82, 96) + 50;
+
+        const colW = inner / 2;
+        DATA.stats.forEach(([label, value], i) => {
+            const sx = cx + (i % 2) * colW;
+            const sy = cy + Math.floor(i / 2) * 150;
+            ctx.fillStyle = 'rgba(255,255,255,0.85)';
+            ctx.font = `700 28px ${FONT}`;
+            ctx.letterSpacing = '3px';
+            ctx.fillText(label.toUpperCase(), sx, sy);
+            ctx.letterSpacing = '0px';
+            ctx.fillStyle = '#fff';
+            let size = 50;
+            ctx.font = `800 ${size}px ${FONT}`;
+            while (ctx.measureText(value).width > colW - 24 && size > 30) {
+                size -= 2;
+                ctx.font = `800 ${size}px ${FONT}`;
+            }
+            const lines = wrapLines(ctx, value, colW - 24).slice(0, 2);
+            lines.forEach((line, j) => ctx.fillText(line, sx, sy + 42 + j * (size + 4)));
+        });
+
+        // Footer
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.font = `600 32px ${FONT}`;
+        ctx.textAlign = 'center';
+        ctx.fillText('Logged with AMStrength 💪', W / 2, H - 150);
+        return c;
+    }
+
+    const btn = document.getElementById('share');
+    btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        const label = btn.textContent;
+        btn.textContent = 'Creating image…';
+        try {
+            const blob = await new Promise(res => render().toBlob(res, 'image/png'));
+            const file = new File([blob], `my-${DATA.year}-in-the-gym.png`, { type: 'image/png' });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                await navigator.share({ files: [file], title: `My ${DATA.year} in the gym` });
+            } else {
+                // Desktop or browsers without file sharing: download the image instead.
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = file.name;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }
+        } catch (err) {
+            if (err.name !== 'AbortError') console.error('Share failed', err);
+        } finally {
+            btn.disabled = false;
+            btn.textContent = label;
+        }
+    });
 })();
 </script>
 {% endif %}

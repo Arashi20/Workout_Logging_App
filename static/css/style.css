@@ -1565,6 +1565,7 @@ tr:hover {
 
 /* Landing page card */
 .card-insights:hover { border-color: #62670e; }
+.card-discipline:hover { border-color: #8e7cc3; }
 
 /* Plateaus page container */
 .plateaus-container {
