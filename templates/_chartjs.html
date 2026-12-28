@@ -1,0 +1,17 @@
+{# Chart.js 4.4.1, served from our own static folder rather than a CDN so ad
+   blockers, VPNs and DNS filters can't take the charts down. The file is the
+   unmodified dist/chart.umd.js from the chart.js npm package. #}
+<script src="{{ url_for('static', filename='js/chart-4.4.1.umd.js') }}"></script>
+<script>
+    // If the library still fails to load, say so instead of leaving a blank space.
+    document.addEventListener('DOMContentLoaded', function () {
+        if (typeof Chart !== 'undefined') return;
+        document.querySelectorAll('canvas').forEach(canvas => {
+            const message = document.createElement('p');
+            message.textContent = "Chart couldn't load. Try refreshing the page.";
+            message.style.color = 'var(--text-secondary)';
+            canvas.style.display = 'none';
+            canvas.after(message);
+        });
+    });
+</script>

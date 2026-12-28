@@ -50,7 +50,7 @@ self.addEventListener('fetch', (event) => {
   // network, untouched.
   if (request.method !== 'GET') return;
 
-  // Leave cross-origin requests (e.g. the Chart.js CDN) to the browser.
+  // Leave cross-origin requests to the browser.
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
