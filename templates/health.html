@@ -926,7 +926,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js" integrity="sha384-dug+JxfBvklEQdJ4AYuBBAIScUz0bVN73xpy273gcAwHjb3qI0fXmuYNaNfdyYJG" crossorigin="anonymous"></script>
+{% include '_chartjs.html' %}
 <script>
 // Toggle bloodwork form visibility
 function toggleBloodworkForm() {
@@ -942,15 +942,8 @@ function toggleBloodworkForm() {
 // Initialize bloodwork chart if data exists
 {% if latest_bloodwork %}
 document.addEventListener('DOMContentLoaded', function() {
-    // Check if Chart.js is available
-    if (typeof Chart === 'undefined') {
-        console.warn('Chart.js not loaded, hiding chart section');
-        const chartContainer = document.querySelector('.chart-container');
-        if (chartContainer) {
-            chartContainer.style.display = 'none';
-        }
-        return;
-    }
+    // _chartjs.html shows a message in place of the chart in this case.
+    if (typeof Chart === 'undefined') return;
     
     fetch('{{ url_for("bloodwork_chart_data") }}')
         .then(response => response.json())

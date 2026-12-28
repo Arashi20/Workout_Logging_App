@@ -15,11 +15,11 @@ from flask import abort, request
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS", "TRACE"}
 
-# CDNs the templates load scripts and fonts from. Every <script> from them is
-# also pinned with a Subresource Integrity hash in the template.
+# Scripts, styles and fonts are all served from our own static folder, so no
+# external hosts are allowed.
 CONTENT_SECURITY_POLICY = "; ".join([
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+    "script-src 'self' 'unsafe-inline'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "worker-src 'self'",
