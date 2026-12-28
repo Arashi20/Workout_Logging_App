@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}Edit {{ exercise.name }} - Workout Logger{% endblock %}
+
+{% block content %}
+<div class="exercises-container">
+    <h1>Edit Exercise</h1>
+
+    <div class="add-exercise-card">
+        <form method="POST" action="{{ url_for('edit_exercise', exercise_id=exercise.id) }}" class="exercise-form">
+            <div class="form-group">
+                <label for="name">Exercise Name</label>
+                <input type="text" id="name" name="name" minlength="2" maxlength="100" required value="{{ form.name }}">
+            </div>
+
+            <div class="form-group">
+                <label for="exercise_type">Exercise Type</label>
+                <select id="exercise_type" name="exercise_type">
+                    <option value="">Select Type</option>
+                    {% for ex_type in exercise_types %}
+                    <option value="{{ ex_type }}" {% if ex_type == form.exercise_type %}selected{% endif %}>{{ ex_type }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="description">Description</label>
+                <textarea id="description" name="description" rows="6" placeholder="Optional: Add notes about form, muscles worked, etc. (Write in natural language)">{{ form.description }}</textarea>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Save Changes</button>
+            <a href="{{ url_for('exercise_detail', exercise_id=exercise.id) }}" class="btn btn-secondary">Cancel</a>
+        </form>
+        <p style="color: var(--text-secondary); font-size: 0.9rem; margin-top: 1rem;">
+            Your logged sets and personal records stay linked to this exercise.
+        </p>
+    </div>
+</div>
+{% endblock %}

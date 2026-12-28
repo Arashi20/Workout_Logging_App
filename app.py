@@ -1279,8 +1279,9 @@ def add_exercise():
     # Normalize name to title case
     name = name.title()
     
-    # Check if exercise already exists
-    existing_exercise = Exercise.query.filter_by(name=name).first()
+    # Check if exercise already exists. Ignores case, since an edited name can
+    # have any casing (e.g. "RDL").
+    existing_exercise = Exercise.query.filter(func.lower(Exercise.name) == name.lower()).first()
     if existing_exercise:
         flash('Exercise already exists', 'error')
         return redirect(url_for('exercises'))
@@ -1297,6 +1298,68 @@ def add_exercise():
     
     flash('Exercise added successfully!', 'success')
     return redirect(url_for('exercises'))
+
+@app.route('/exercises/edit/<int:exercise_id>', methods=['GET', 'POST'])
+@login_required
+def edit_exercise(exercise_id):
+    """Edit an exercise's name, type and description.
+
+    The row is updated in place, so its id - and with it every logged set and PR -
+    stays the same. The bodyweight and cardio flags are deliberately not editable:
+    they decide how already logged sets are interpreted.
+    """
+    exercise = Exercise.query.get_or_404(exercise_id)
+
+    # Keep an older type that is no longer in the list selectable, so saving
+    # another field doesn't silently drop it.
+    exercise_types = list(EXERCISE_TYPES)
+    if exercise.exercise_type and exercise.exercise_type not in exercise_types:
+        exercise_types.append(exercise.exercise_type)
+
+    def render_form(form):
+        return render_template('exercise_edit.html', exercise=exercise, form=form,
+                               exercise_types=exercise_types)
+
+    if request.method == 'GET':
+        return render_form({
+            'name': exercise.name,
+            'exercise_type': exercise.exercise_type or '',
+            'description': exercise.description or ''
+        })
+
+    form = {field: request.form.get(field, '').strip()
+            for field in ('name', 'exercise_type', 'description')}
+
+    # The name is saved as typed rather than title-cased like in add_exercise, so
+    # casing can be corrected and names like "RDL" survive an edit.
+    duplicate = Exercise.query.filter(
+        func.lower(Exercise.name) == form['name'].lower(),
+        Exercise.id != exercise.id
+    ).first()
+    error = None
+    if not 2 <= len(form['name']) <= 100:
+        error = 'Exercise name must be between 2 and 100 characters'
+    elif form['exercise_type'] and form['exercise_type'] not in exercise_types:
+        error = 'Please select a valid exercise type'
+    elif duplicate:
+        error = f'Another exercise is already called "{duplicate.name}"'
+    if error:
+        flash(error, 'error')
+        return render_form(form)
+
+    try:
+        exercise.name = form['name']
+        exercise.exercise_type = form['exercise_type'] or None
+        exercise.description = form['description'] or None
+        db.session.commit()
+    except SQLAlchemyError as e:
+        db.session.rollback()
+        app.logger.error(f'Error updating exercise {exercise_id}: {str(e)}')
+        flash('Error updating exercise', 'error')
+        return render_form(form)
+
+    flash('Exercise updated successfully!', 'success')
+    return redirect(url_for('exercise_detail', exercise_id=exercise.id))
 
 @app.route('/exercises/delete/<int:exercise_id>', methods=['POST'])
 @login_required
