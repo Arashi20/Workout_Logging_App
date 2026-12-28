@@ -204,21 +204,48 @@
         <form method="POST" action="{{ url_for('steps_log') }}" class="workout-form">
             <div class="form-row">
                 <div class="form-group">
-                    <label for="steps">Steps today</label>
+                    <label for="steps_date">Day</label>
+                    <select id="steps_date" name="date" class="form-control" autocomplete="off">
+                        {% for day in steps_days %}
+                        <option value="{{ day.date.isoformat() }}" data-steps="{{ day.steps if day.steps is not none else '' }}">
+                            {{ day.label }} ({{ day.date.strftime('%a %d %b') }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="steps">Steps</label>
                     <input type="number" id="steps" name="steps" min="0" max="200000" step="1"
                            placeholder="e.g. 8500" required
-                           value="{{ steps_today if steps_today is not none else '' }}">
+                           value="{{ steps_days[0].steps if steps_days[0].steps is not none else '' }}">
                 </div>
                 <div class="form-group" style="display: flex; align-items: flex-end;">
-                    <button type="submit" class="btn btn-primary">{% if steps_today is not none %}Update{% else %}Save{% endif %}</button>
+                    <button type="submit" id="steps_submit" class="btn btn-primary">{% if steps_days[0].steps is not none %}Update{% else %}Save{% endif %}</button>
                 </div>
             </div>
         </form>
-        {% if steps_today is not none %}
-        <p style="color: var(--text-secondary); font-size: 0.9rem; margin-top: -0.5rem;">
-            Today's count is saved — submitting again overwrites it.
+        <p id="steps_saved_note" {% if steps_days[0].steps is none %}hidden{% endif %} style="color: var(--text-secondary); font-size: 0.9rem; margin-top: -0.5rem;">
+            This day's count is saved — submitting again overwrites it.
         </p>
-        {% endif %}
+        <script>
+            (function () {
+                const daySelect = document.getElementById('steps_date');
+                const stepsInput = document.getElementById('steps');
+                const savedSteps = () => daySelect.options[daySelect.selectedIndex].dataset.steps;
+                let shown = savedSteps();
+
+                daySelect.addEventListener('change', function () {
+                    const saved = savedSteps();
+                    // Show the picked day's saved count, but keep a number that was already typed in.
+                    if (stepsInput.value === shown) {
+                        stepsInput.value = saved;
+                    }
+                    shown = saved;
+                    document.getElementById('steps_submit').textContent = saved ? 'Update' : 'Save';
+                    document.getElementById('steps_saved_note').hidden = !saved;
+                });
+            })();
+        </script>
 
         <div class="steps-averages">
             <div class="steps-average">

@@ -478,9 +478,10 @@ def workout():
     # The steps card is only rendered when no workout is in progress, so skip
     # the queries entirely during a session.
     if active_session:
-        steps_today = steps_avg_7d = steps_avg_30d = None
+        steps_days = []
+        steps_avg_7d = steps_avg_30d = None
     else:
-        steps_today, steps_avg_7d, steps_avg_30d = get_step_summary(current_user.id)
+        steps_days, steps_avg_7d, steps_avg_30d = get_step_summary(current_user.id)
 
     return render_template('workout.html',
                          active_session=active_session,
@@ -490,20 +491,30 @@ def workout():
                          pr_set_ids=pr_set_ids,
                          pr_by_exercise=pr_by_exercise,
                          last_bodyweight_kg=last_bodyweight_kg,
-                         steps_today=steps_today,
+                         steps_days=steps_days,
                          steps_avg_7d=steps_avg_7d,
                          steps_avg_30d=steps_avg_30d)
 
 def get_step_summary(user_id):
-    """Return (today's steps, 7-day average, 30-day average) for a user.
+    """Return (loggable days, 7-day average, 30-day average) for a user.
+
+    The loggable days are today and yesterday, each with its saved step count
+    (None if there is no entry yet).
 
     Averages are taken over the days that actually have an entry, so a missed
     day does not count as zero and drag the average down.
     """
     today = now_amsterdam().date()
 
-    today_entry = DailySteps.query.filter_by(user_id=user_id, date=today).first()
-    steps_today = today_entry.steps if today_entry else None
+    yesterday = today - timedelta(days=1)
+    saved = {entry.date: entry.steps for entry in DailySteps.query.filter(
+        DailySteps.user_id == user_id,
+        DailySteps.date.in_([today, yesterday])
+    )}
+    loggable_days = [
+        {'label': 'Today', 'date': today, 'steps': saved.get(today)},
+        {'label': 'Yesterday', 'date': yesterday, 'steps': saved.get(yesterday)},
+    ]
 
     def average_over(days):
         window_start = today - timedelta(days=days - 1)
@@ -516,13 +527,13 @@ def get_step_summary(user_id):
             return None
         return round(sum(row[0] for row in rows) / len(rows))
 
-    return steps_today, average_over(7), average_over(30)
+    return loggable_days, average_over(7), average_over(30)
 
 
 @app.route('/steps/log', methods=['POST'])
 @login_required
 def steps_log():
-    """Set today's step count. One row per day - re-submitting overwrites it."""
+    """Set the step count for today or yesterday. One row per day - re-submitting overwrites it."""
     steps_str = request.form.get('steps', '').strip()
 
     try:
@@ -535,14 +546,25 @@ def steps_log():
         flash('Step count must be between 0 and 200,000.', 'error')
         return redirect(url_for('workout'))
 
+    # The form posts the actual date rather than "today"/"yesterday", so a page
+    # left open past midnight still saves to the day that was picked.
     today = now_amsterdam().date()
+    day_labels = {today: 'today', today - timedelta(days=1): 'yesterday'}
+    date_str = request.form.get('date', '').strip()
+    try:
+        log_date = datetime.strptime(date_str, '%Y-%m-%d').date() if date_str else today
+    except ValueError:
+        log_date = None
+    if log_date not in day_labels:
+        flash('Steps can only be logged for today or yesterday.', 'error')
+        return redirect(url_for('workout'))
 
     def write_steps():
-        entry = DailySteps.query.filter_by(user_id=current_user.id, date=today).first()
+        entry = DailySteps.query.filter_by(user_id=current_user.id, date=log_date).first()
         if entry:
             entry.steps = steps
         else:
-            entry = DailySteps(user_id=current_user.id, date=today, steps=steps)
+            entry = DailySteps(user_id=current_user.id, date=log_date, steps=steps)
             db.session.add(entry)
         db.session.commit()
 
@@ -559,7 +581,7 @@ def steps_log():
             if not resync_id_sequence(DailySteps):
                 raise
             write_steps()
-        flash(f'Logged {steps:,} steps for today.', 'success')
+        flash(f'Logged {steps:,} steps for {day_labels[log_date]}.', 'success')
     except SQLAlchemyError as e:
         db.session.rollback()
         app.logger.error(f'Error logging steps: {str(e)}')
